@@ -1,0 +1,49 @@
+<section class="w-full mt-0 grid items-start">
+  <div class="flex flex-col bg-base-100 gap-4 p-6">
+    <div class="flex flex-col gap-2">
+      <h1 class="text-3xl font-bold">{l("Welcome to Sciety discussions")}</h1>
+      <p class="text-base-content/70">
+        {l("We're sorry, but we weren't able to bring across the details of the preprint you chose to discuss.")}
+      </p>
+      <p class="text-base-content/70">
+        {l("Please enter the DOI of the article you want to discuss:")}
+      </p>
+    </div>
+
+    <.form
+      for={@form}
+      id="doi-entry-form"
+      phx-submit="submit_doi"
+      phx-change="validate"
+      class="flex flex-col gap-4"
+    >
+      <div class="form-control w-full">
+        <label for="doi-input" class="label">
+          <span class="label-text">{l("DOI")}</span>
+        </label>
+        <input
+          type="text"
+          name="doi"
+          id="doi-input"
+          value={@doi}
+          placeholder={l("e.g., 10.1101/2025.04.03.647082")}
+          class={
+            "input input-bordered w-full",
+            if(@error, do: "input-error", else: "")
+          }
+          phx-debounce="300"
+        />
+        {#if @error}
+          <label class="label">
+            <span class="label-text-alt text-error">{@error}</span>
+          </label>
+        {/if}
+      </div>
+
+      <button type="submit" class="btn btn-primary" id="submit-doi-button">
+        {l("→")}
+      </button>
+    </.form>
+  </div>
+</section>
+

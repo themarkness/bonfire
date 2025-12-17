@@ -74,6 +74,9 @@ defmodule Bonfire.Web.Router.Routes do
         live "/privacy", Bonfire.Web.Views.PrivacyPolicyLive, private: %{cache: true}
         # live "/admins", Bonfire.Web.Views.AdminsLive, private: %{cache: false}
         live "/conduct", Bonfire.Web.Views.CodeOfConductLive, private: %{cache: true}
+        live "/article", Bonfire.Web.Views.ArticleWelcomeLive,
+          as: :article_welcome,
+          private: %{cache: false}
         live "/article/:encoded_doi", Bonfire.Web.Views.PreprintsDiscussionLive,
           as: :article_discussion,
           private: %{cache: false}
