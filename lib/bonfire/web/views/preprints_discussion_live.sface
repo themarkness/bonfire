@@ -70,7 +70,7 @@
 
         {!-- Post composer for authenticated users --}
         <div :if={@current_user} class="bg-base-200/40 rounded-box p-4">
-          <Bonfire.UI.Common.SmartInputLive
+          <Bonfire.UI.Common.SmartInputInlineLive
             id="preprint-composer"
             reply_to_id={@reply_to_id}
             context_id={@doi}
@@ -103,6 +103,7 @@
         {!-- Thread display - shows existing discussions --}
         <div class="mt-6">
           <Bonfire.UI.Social.ThreadLive
+            id={"preprint-thread-#{@thread_id}"}
             thread_id={@thread_id}
             thread_mode={@thread_mode}
             showing_within={@showing_within}
