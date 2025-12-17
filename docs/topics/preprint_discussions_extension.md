@@ -1,0 +1,248 @@
+## Preprint Discussions Extension (Sciety × Bonfire)
+
+This document describes the **thin‑sliced implementation plan** for a Bonfire extension that lets scientific researchers:
+
+- Paste or follow a link containing a **bioRxiv DOI**.
+- Land on a dedicated **preprint page** showing minimal metadata (title, authors, abstract, DOI, source link).
+- **Start or join a discussion** that can be public or routed into existing groups for more private “journal club”‑style conversations.
+
+The target UX is based on the Sciety × Bonfire concept slides, especially **Page 7**, and related group flows (e.g. Option B/D) in `Sciety _ Bonfire.pdf` (`file://Sciety _ Bonfire.pdf`).
+
+The aim is to ship value early, with each slice being:
+
+- Small and self‑contained.
+- Testable via LiveView + context tests.
+- Usable on its own, even if later slices add more sophistication.
+
+---
+
+## Naming and High‑Level Shape
+
+- **Extension name (working)**: `bonfire_preprints` (or `bonfire_sciety` if we want to lean into the partnership).
+- **Namespace**: `Bonfire.Preprints` (or `Bonfire.Sciety`).
+- **Core entities**:
+  - `Preprint` – a minimal record keyed by **DOI**, with metadata and links.
+  - **Discussion posts** – re‑use Bonfire’s existing “post/activity” model, associated to a `Preprint`.
+  - **Group posts** – re‑use existing group/community infrastructure, optionally tagged to a `Preprint`.
+- **Primary routes (initially)**:
+  - `/preprints` – “Welcome / enter DOI” page.
+  - `/preprints/:encoded_doi` – canonical **preprint discussion** page.
+  - `/preprints/:encoded_doi/discuss` – choice screen for **public vs private/group** discussions.
+
+DOIs are passed around as a URL‑safe encoded string. Implementation detail (e.g. URL‑encoding) can be hidden behind a simple helper.
+
+---
+
+## Slice 0 – Extension Skeleton + Bare Preprint Page
+
+**Goal:** Have a new extension that gives us a stable preprint page per DOI, even without metadata or discussion.
+
+- **Scope**
+  - Create a new extension under `extensions/` with a `Bonfire.Preprints` (or `Bonfire.Sciety`) namespace.
+  - Wire it into `config/deps.*` or the extension configuration so it is loaded in dev.
+  - Add a **public route**: `/preprints/:encoded_doi`.
+  - Implement a `PreprintDiscussionViewLive`:
+    - Reads the DOI from params.
+    - Renders a minimal page: “Preprint discussions coming soon” + the DOI.
+- **User value**
+  - Sciety’s “Discuss this preprint” button can already deep‑link into Bonfire per DOI.
+  - Routing and wiring are proven before we add complexity.
+- **Acceptance**
+  - Visiting `/preprints/<encoded_doi>` renders successfully and shows the DOI.
+  - LiveView test asserts route + basic render.
+
+---
+
+## Slice 1 – DOI Entry and Validation (“Welcome to Sciety discussions”)
+
+**Goal:** Support the flow where the DOI cannot be passed through and must be **entered manually**, mirroring the “Welcome to Sciety discussions” screen.
+
+- **Scope**
+  - Add `/preprints` route that:
+    - Shows a “Welcome to Sciety discussions”‑style page.
+    - Provides a single **DOI input** with a submit button (e.g. “→”).
+  - On submit:
+    - Validate basic DOI shape (regex, prefix checks for bioRxiv).
+    - Redirect to `/preprints/:encoded_doi` on success.
+    - Show a user‑friendly, localized error on invalid DOI.
+  - Expand `PreprintDiscussionViewLive` to handle both:
+    - Direct DOI param access.
+    - Redirected flow from the form.
+- **User value**
+  - Even without tight integration from Sciety, users can start from Bonfire and create a preprint page from any supported DOI.
+- **Acceptance**
+  - `/preprints` renders the form.
+  - Valid DOI redirects to the DOI page; invalid DOI shows an error.
+
+---
+
+## Slice 2 – Preprint Schema and Persistence (Metadata Stubbed)
+
+**Goal:** Back the preprint page with a **persisted `Preprint` record** keyed by DOI.
+
+- **Scope**
+  - Create a `Preprint` schema, ideally in a `bonfire_data_*`‑style extension:
+    - `doi` (string, unique, required).
+    - `title` (string).
+    - `abstract` (string).
+    - `authors` (string or JSON, simple for v1).
+    - `source_url` (string).
+    - Timestamps.
+  - Implement a changeset with basic validation around `doi`.
+  - Add a context module (e.g. `Bonfire.Preprints`) with:
+    - `get_or_create_preprint(doi, attrs \\ %{})`.
+    - `get_preprint_by_doi(doi)`.
+  - Update `PreprintDiscussionViewLive`:
+    - For a given DOI, call `get_or_create_preprint/1`.
+    - Render fields from the `Preprint` (stubbed title/abstract until we fetch real data).
+- **User value**
+  - Re‑visiting a DOI hits the same record, paving the way for discussion and richer metadata.
+- **Acceptance**
+  - First visit to a DOI creates a `Preprint` row.
+  - Subsequent visits reuse the same record.
+  - Context and LiveView tests cover creation and reuse.
+
+---
+
+## Slice 3 – Fetch bioRxiv Metadata on First Visit
+
+**Goal:** Automatically populate preprint metadata from **bioRxiv (or a suitable API)** when a DOI is first seen.
+
+- **Scope**
+  - Introduce a client module, e.g. `Bonfire.Preprints.BioRxivClient`:
+    - `fetch(doi) :: {:ok, %{title: ..., authors: ..., abstract: ..., source_url: ...}} | {:error, term()}`.
+    - Handles HTTP errors, timeouts and logs appropriately.
+  - Integrate into `get_or_create_preprint/1`:
+    - On `create` path, call the client.
+    - If successful, persist real metadata into the `Preprint`.
+    - If it fails, persist at least the DOI and show a soft warning on the page.
+  - Add subtle loading UX on first visit: e.g. “Fetching preprint details…”.
+- **User value**
+  - Researchers land on a page that clearly matches the paper they meant (title, authors, abstract), not just a DOI string.
+- **Acceptance**
+  - New DOI fetches and displays metadata.
+  - If the API is unreachable, the page still renders with DOI and a visible but non‑blocking warning.
+  - Tests mock the client and cover success/failure paths.
+
+---
+
+## Slice 4 – Public Discussion Thread on the Preprint Page
+
+**Goal:** Allow users to **start a public discussion directly** on the preprint page, as a simple linear thread.
+
+- **Scope**
+  - Require authentication for posting; anonymous users see a prompt to log in/sign up.
+  - Re‑use Bonfire’s existing post/activity model:
+    - Add an association from posts to `Preprint` (e.g. `preprint_id` FK).
+    - Expose a helper for creating a “preprint post”.
+  - Extend `PreprintDiscussionViewLive`:
+    - Render an “Add a post” form for logged‑in users.
+    - List existing posts associated with the `Preprint` (newest or oldest‑first).
+    - Optionally support edit/delete for the author.
+  - All posts in this slice are **public**; no group/private flags yet.
+- **User value**
+  - A minimal but fully functional **public comment thread** per preprint.
+- **Acceptance**
+  - Logged‑in users can post; logged‑out users cannot.
+  - Posts appear immediately in the discussion list.
+  - Tests cover posting, listing, and basic permission checks.
+
+---
+
+## Slice 5 – “Start Public Discussion” vs “Discuss Privately”
+
+**Goal:** Introduce the **choice screen** from the slides: public discussion vs private/group discussion entry points.
+
+- **Scope**
+  - Add `/preprints/:encoded_doi/discuss`:
+    - Displays two options:
+      - “Start a public discussion” (with explanatory copy).
+      - “Discuss privately” (with explanatory copy).
+  - Wire actions:
+    - Public → navigates to `/preprints/:encoded_doi` and focuses or scrolls to the discussion section.
+    - Private → for now routes to a “Coming soon” placeholder explaining planned private/group support.
+  - Add a “Discuss this preprint” button from the preprint page linking to this screen.
+- **User value**
+  - Users see the intended model (open public vs private/group discussion) even before the private path is fully implemented.
+- **Acceptance**
+  - Discuss screen renders correctly.
+  - Public path is fully functional; private path leads to a clear, non‑dead placeholder.
+
+---
+
+## Slice 6 – Private / Group‑Based Preprint Discussions
+
+**Goal:** Let users “discuss privately” by posting the preprint into one of their **groups**, re‑using Bonfire’s group features and following the Option D flows.
+
+- **Scope**
+  - On choosing “Discuss privately”:
+    - Show a **group selection** page:
+      - List the user’s groups (public/private, membership count, visibility).
+      - Provide a “Start a group” CTA that links to the existing group creation flow.
+  - After choosing a group:
+    - Show a composer:
+      - Includes a small preprint summary block (title, authors, link).
+      - Textarea for the user’s message.
+      - Clear visibility statement, e.g.:
+        - “Posts to this group are only visible to members” (private).
+        - “Posts to this group are public” (public group).
+  - Posting mechanics:
+    - Re‑use the group post model.
+    - Attach a reference to the `Preprint` so:
+      - The post can link back to `/preprints/:encoded_doi`.
+      - The preprint page can later summarise “Shared in N groups”.
+- **User value**
+  - Journal‑club or lab‑group‑style conversations about preprints live in appropriate groups, while still anchoring to a canonical preprint page.
+- **Acceptance**
+  - From a preprint page, a user can:
+    - Choose “Discuss privately”.
+    - Select a group.
+    - Create a post that appears in that group’s feed and links back to the preprint.
+
+---
+
+## Slice 7 – Surfacing Group Activity on the Preprint Page (Configurable)
+
+**Goal:** Optionally show that a preprint has been **discussed in groups** on its public page, without leaking private content.
+
+- **Scope**
+  - On the preprint page, add a small “Group activity” section:
+    - Example: “This preprint has been shared in 3 groups”.
+    - Optionally list **public** group names only.
+    - For private groups, consider summarising (“Also shared in private groups”) without naming them.
+  - Make behaviour **configurable**:
+    - Feature flag to enable/disable this section entirely.
+    - Option to choose whether to show public group names.
+  - Never display private group post content or member lists here.
+- **User value**
+  - Signals where community discussion is happening and can help discovery, but respects privacy and group expectations.
+- **Acceptance**
+  - Preprint with group‑attached posts shows a correct summary.
+  - Private group details are never exposed; tests assert this.
+
+---
+
+## Slice 8 – Polish, Localisation, Accessibility, and Tests
+
+**Goal:** Bring the extension up to Bonfire’s quality bar for production usage.
+
+- **Scope**
+  - **UX polish**:
+    - Loading states for metadata fetches and post submissions.
+    - Clear empty states for “no discussion yet”.
+  - **Localisation**:
+    - Wrap all user‑facing strings with the `l` macro.
+  - **Accessibility**:
+    - Proper focus management between forms, errors, and discussion lists.
+    - ARIA labels and semantic HTML in Surface components.
+  - **Testing**:
+    - LiveView tests for main flows:
+      - DOI entry and validation.
+      - Metadata fetch success and failure.
+      - Public posting.
+      - Private/group flows.
+    - Context tests for `Preprint` and the bioRxiv client integration (with mocks).
+- **User value**
+  - Researchers and communities can rely on this feature as a stable, accessible way to discuss preprints, with room for later federation and identity enhancements.
+
+
