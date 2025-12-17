@@ -1,6 +1,6 @@
 defmodule Bonfire.Web.Views.PreprintsDiscussionLive do
   @moduledoc """
-  Slice 0+2+3 page for preprint / article discussions.
+  Slice 0+2+3+4 page for preprint / article discussions.
 
   This page:
   - Accepts a `doi` in the URL (`/article/*doi`)
@@ -8,8 +8,10 @@ defmodule Bonfire.Web.Views.PreprintsDiscussionLive do
   - Fetches or creates a Preprint record for the DOI
   - Automatically fetches metadata from bioRxiv/medRxiv on first visit
   - Renders the preprint metadata with a clean, responsive layout
+  - Displays public discussion thread using Bonfire's existing post infrastructure
+  - Allows authenticated users to post comments/discussions
 
-  Later slices will attach discussion threads (public and group-based).
+  Later slices will add group-based/private discussions.
   """
 
   use Bonfire.UI.Common.Web, :surface_live_view
@@ -55,7 +57,14 @@ defmodule Bonfire.Web.Views.PreprintsDiscussionLive do
             preprint: preprint,
             loading: false,
             metadata_fetched: metadata_fetched?,
-            page_title: preprint.title || l("Preprint discussion")
+            page_title: preprint.title || l("Preprint discussion"),
+            # Thread configuration for discussions
+            thread_id: preprint.id,
+            thread_mode: :nested,
+            showing_within: :preprint_discussion,
+            # For the post composer - users post "about" this preprint
+            # The preprint acts as the thread parent
+            reply_to_id: preprint.id
           )
 
         # Show a soft warning if metadata fetch failed but we still created the record

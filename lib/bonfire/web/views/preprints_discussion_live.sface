@@ -62,19 +62,56 @@
         </p>
       </div>
 
-      {!-- Discussion section placeholder --}
-      <div class="mt-8 space-y-4">
+      {!-- Discussion section --}
+      <div class="mt-8 space-y-4" id="article-discussion">
         <h2 class="text-xl font-bold text-base-content border-b border-base-300 pb-2">
           {l "Discussion"}
         </h2>
 
-        <div class="alert alert-info" id="article-discussion-placeholder">
-          <div class="flex flex-col gap-1">
-            <span class="font-semibold">{l "Coming soon"}</span>
+        {!-- Post composer for authenticated users --}
+        <div :if={@current_user} class="bg-base-200/40 rounded-box p-4">
+          <StatefulComponent
+            module={maybe_component(Bonfire.UI.Social.WritePostContentLive, @__context__)}
+            id="preprint-composer"
+            reply_to_id={@reply_to_id}
+            thread_id={@thread_id}
+            showing_within={@showing_within}
+            create_object_type={:post}
+            boundary="public"
+            smart_input_opts={%{
+              prompt: l("Share your thoughts about this preprint..."),
+              text_suggestion: l("What do you think about this research?")
+            }}
+          />
+        </div>
+
+        {!-- Login prompt for anonymous users --}
+        <div :if={!@current_user} class="alert alert-info">
+          <div class="flex flex-col gap-2">
+            <span class="font-semibold">{l "Join the discussion"}</span>
             <span class="text-sm">
-              {l "Public and group-based discussion features will appear here in later slices of the implementation."}
+              {l "Please log in or sign up to participate in the discussion about this preprint."}
             </span>
+            <div class="flex gap-2 mt-2">
+              <a href="/login" class="btn btn-sm btn-primary">
+                {l "Log in"}
+              </a>
+              <a href="/signup" class="btn btn-sm btn-outline">
+                {l "Sign up"}
+              </a>
+            </div>
           </div>
+        </div>
+
+        {!-- Thread display - shows existing discussions --}
+        <div class="mt-6">
+          <StatelessComponent
+            module={maybe_component(Bonfire.UI.Social.ThreadLive, @__context__)}
+            thread_id={@thread_id}
+            thread_mode={@thread_mode}
+            showing_within={@showing_within}
+            reply_to_id={@reply_to_id}
+          />
         </div>
       </div>
     </div>

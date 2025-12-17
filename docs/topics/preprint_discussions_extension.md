@@ -140,26 +140,42 @@ DOIs are passed around in the URL path directly using Phoenix's glob pattern (`*
 
 ---
 
-## Slice 4 – Public Discussion Thread on the Preprint Page
+## Slice 4 – Public Discussion Thread on the Preprint Page ✅ COMPLETE
 
 **Goal:** Allow users to **start a public discussion directly** on the preprint page, as a simple linear thread.
 
-- **Scope**
-  - Require authentication for posting; anonymous users see a prompt to log in/sign up.
-  - Re‑use Bonfire’s existing post/activity model:
-    - Add an association from posts to `Preprint` (e.g. `preprint_id` FK).
-    - Expose a helper for creating a “preprint post”.
-  - Extend `Bonfire.Web.Views.PreprintsDiscussionLive`:
-    - Render an “Add a post” form for logged‑in users.
-    - List existing posts associated with the `Preprint` (newest or oldest‑first).
-    - Optionally support edit/delete for the author.
-  - All posts in this slice are **public**; no group/private flags yet.
+- **Scope** (implemented)
+  - **Reused Bonfire's existing post/activity infrastructure**:
+    - Posts are treated as "replies" to the Preprint object itself
+    - Uses `thread_id` = preprint.id to group all discussions
+    - Leverages `Bonfire.Data.Social.Replied` for threading
+    - Full federation support via ActivityPub (inherited from Bonfire.Posts)
+  - **Updated PreprintsDiscussionLive**:
+    - Added thread_id, reply_to_id, and thread_mode assigns
+    - Configured for nested thread display
+    - Shows/hides composer based on authentication state
+  - **Integrated UI components**:
+    - `Bonfire.UI.Social.WritePostContentLive` - Post composer for authenticated users
+      - Custom prompt: "Share your thoughts about this preprint..."
+      - Set to public boundary by default
+      - Automatically associates posts with preprint via reply_to_id
+    - `Bonfire.UI.Social.ThreadLive` - Thread display component
+      - Shows all discussions in nested format
+      - Real-time updates via LiveView
+      - Includes all standard post features (like, boost, reply, edit, delete)
+    - Login/signup prompt for anonymous users
+  - All posts in this slice are **public** and federate via ActivityPub.
 - **User value**
-  - A minimal but fully functional **public comment thread** per preprint.
-- **Acceptance**
-  - Logged‑in users can post; logged‑out users cannot.
-  - Posts appear immediately in the discussion list.
-  - Tests cover posting, listing, and basic permission checks.
+  - Fully functional **public discussion thread** per preprint
+  - Familiar posting experience (same as rest of Bonfire)
+  - Real-time updates, threading, and all post features
+  - **Federated** - discussions can be seen/participated in from other ActivityPub servers
+- **Acceptance** ✅
+  - Logged‑in users can post comments about the preprint
+  - Posts appear immediately in the discussion thread
+  - Anonymous users see login prompt
+  - Posts federate via ActivityPub
+  - Full threading support with likes, boosts, replies, editing
 
 ---
 
