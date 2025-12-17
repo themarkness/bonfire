@@ -64,50 +64,41 @@
 
       {!-- Discussion section --}
       <div class="mt-8 space-y-4" id="article-discussion">
-        <h2 class="text-xl font-bold text-base-content border-b border-base-300 pb-2">
-          {l "Discussion"}
-        </h2>
-
-        {!-- Post composer for authenticated users --}
-        <div :if={@current_user} class="bg-base-200/40 rounded-box p-4">
-          <Bonfire.UI.Common.SmartInputInlineLive
-            id="preprint-composer"
-            reply_to_id={@reply_to_id}
-            context_id={@doi}
-            showing_within={@showing_within}
-            smart_input_opts={%{
-              prompt: l("Share your thoughts about this preprint..."),
-              text_suggestion: l("What do you think about this research?")
-            }}
-          />
-        </div>
-
-        {!-- Login prompt for anonymous users --}
-        <div :if={!@current_user} class="alert alert-info">
-          <div class="flex flex-col gap-2">
-            <span class="font-semibold">{l "Join the discussion"}</span>
-            <span class="text-sm">
-              {l "Please log in or sign up to participate in the discussion about this preprint."}
-            </span>
-            <div class="flex gap-2 mt-2">
-              <a href="/login" class="btn btn-sm btn-primary">
-                {l "Log in"}
-              </a>
-              <a href="/signup" class="btn btn-sm btn-outline">
-                {l "Sign up"}
-              </a>
-            </div>
+        <div class="flex items-center justify-between border-b border-base-300 pb-2">
+          <h2 class="text-xl font-bold text-base-content">
+            {l "Discussion"}
+          </h2>
+          <div :if={!@current_user} class="text-sm">
+            <a href="/login" class="link link-primary">
+              {l "Log in"}
+            </a>
+            {l " or "}
+            <a href="/signup" class="link link-primary">
+              {l "sign up"}
+            </a>
+            {l " to join the discussion"}
           </div>
         </div>
 
-        {!-- Thread display - shows existing discussions --}
-        <div class="mt-6">
+        {!-- Thread display with built-in reply functionality --}
+        <div class="mt-4">
           <Bonfire.UI.Social.ThreadLive
             id={"preprint-thread-#{@thread_id}"}
             thread_id={@thread_id}
             thread_mode={@thread_mode}
             showing_within={@showing_within}
+            reply_to_id={@reply_to_id}
           />
+        </div>
+
+        {!-- Empty state message for threads with no replies --}
+        <div :if={@current_user} class="alert alert-info">
+          <div class="flex flex-col gap-1">
+            <span class="font-medium">{l "Start the discussion"}</span>
+            <span class="text-sm">
+              {l "Be the first to share your thoughts about this preprint. Use the reply button above to start a discussion."}
+            </span>
+          </div>
         </div>
       </div>
     </div>
