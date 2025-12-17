@@ -1,39 +1,87 @@
 <section class="w-full mt-0 grid items-start" id="article-discussion-page">
-  <div class="flex flex-col bg-base-100 gap-4 p-4">
-    <header class="flex flex-col gap-2">
-      <h1 class="text-2xl font-bold text-base-content">
-        {l "Preprint discussion"}
-      </h1>
-      <p class="text-sm text-base-content/70">
-        {l "This is a placeholder page for discussions of a scientific article. Future versions will show article metadata and discussion threads."}
-      </p>
-    </header>
-
-    <div class="bg-base-200/60 rounded-box p-4 space-y-2">
-      <h2 class="text-sm font-semibold text-base-content/80 uppercase tracking-wide">
-        {l "DOI"}
-      </h2>
-
-      <p
-        :if={@doi}
-        class="break-all font-mono text-sm text-base-content"
-        id="article-doi"
-      >
-        {@doi}
-      </p>
-
-      <p
-        :if={!@doi}
-        class="text-sm text-base-content/60"
-      >
-        {l "No DOI was provided in the URL."}
-      </p>
+  <div class="flex flex-col bg-base-100 gap-4 p-4 md:p-6">
+    {!-- Loading state --}
+    <div :if={@loading} class="flex justify-center items-center py-12">
+      <span class="loading loading-spinner loading-lg"></span>
     </div>
 
-    <div class="alert alert-info mt-2" id="article-discussion-placeholder">
-      <span class="text-sm">
-        {l "Discussion features (public and group-based) will appear here in later slices of the implementation."}
-      </span>
+    {!-- Preprint details --}
+    <div :if={!@loading and @preprint} class="space-y-6">
+      {!-- Header with title --}
+      <header class="flex flex-col gap-3 border-b border-base-300 pb-4">
+        <h1 class="text-3xl font-bold text-base-content leading-tight" id="preprint-title">
+          {@preprint.title || l("Untitled preprint")}
+        </h1>
+
+        {!-- Authors --}
+        <p :if={@preprint.authors} class="text-base text-base-content/80" id="preprint-authors">
+          {@preprint.authors}
+        </p>
+
+        {!-- DOI and source link --}
+        <div class="flex flex-wrap gap-3 items-center text-sm">
+          <div class="flex items-center gap-2">
+            <span class="font-semibold text-base-content/70">{l "DOI:"}</span>
+            <code class="font-mono text-base-content bg-base-200 px-2 py-1 rounded" id="preprint-doi">
+              {@preprint.doi}
+            </code>
+          </div>
+
+          <a
+            :if={@preprint.source_url}
+            href={@preprint.source_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="link link-primary text-sm flex items-center gap-1"
+            id="preprint-source-link"
+          >
+            {l "View on publisher site"}
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-4 w-4"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+              />
+            </svg>
+          </a>
+        </div>
+      </header>
+
+      {!-- Abstract --}
+      <div :if={@preprint.abstract} class="space-y-2">
+        <h2 class="text-lg font-semibold text-base-content">{l "Abstract"}</h2>
+        <p class="text-base text-base-content/90 leading-relaxed whitespace-pre-wrap" id="preprint-abstract">
+          {@preprint.abstract}
+        </p>
+      </div>
+
+      {!-- Discussion section placeholder --}
+      <div class="mt-8 space-y-4">
+        <h2 class="text-xl font-bold text-base-content border-b border-base-300 pb-2">
+          {l "Discussion"}
+        </h2>
+
+        <div class="alert alert-info" id="article-discussion-placeholder">
+          <div class="flex flex-col gap-1">
+            <span class="font-semibold">{l "Coming soon"}</span>
+            <span class="text-sm">
+              {l "Public and group-based discussion features will appear here in later slices of the implementation."}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {!-- Error state --}
+    <div :if={!@loading and !@preprint} class="alert alert-error">
+      <span>{l "Failed to load preprint. Please check the DOI and try again."}</span>
     </div>
   </div>
 </section>

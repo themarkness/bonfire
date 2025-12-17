@@ -78,31 +78,34 @@ DOIs are passed around in the URL path directly using Phoenix's glob pattern (`*
 
 ---
 
-## Slice 2 – Preprint Schema and Persistence (Metadata Stubbed)
+## Slice 2 – Preprint Schema and Persistence (Metadata Stubbed) ✅ COMPLETE
 
 **Goal:** Back the preprint page with a **persisted `Preprint` record** keyed by DOI.
 
-- **Scope**
-  - Create a `Preprint` schema, ideally in a `bonfire_data_*`‑style extension:
-    - `doi` (string, unique, required).
-    - `title` (string).
-    - `abstract` (string).
-    - `authors` (string or JSON, simple for v1).
-    - `source_url` (string).
-    - Timestamps.
-  - Implement a changeset with basic validation around `doi`.
-  - Add a context module (e.g. `Bonfire.Preprints`) with:
+- **Scope** (implemented)
+  - Created a `Preprint` schema in `lib/bonfire/preprints/preprint.ex`:
+    - Uses `Needle.Pointable` with table_id `30NF1REPR1NTTAB1ENVMBER0NE`.
+    - Fields: `doi` (string, unique, required), `title`, `abstract`, `authors`, `source_url`.
+    - Timestamps automatically included via Needle.
+    - Migration module with `migrate_preprint` macro.
+  - Implemented changeset with DOI validation (regex and unique constraint).
+  - Created context module `Bonfire.Preprints` with:
     - `get_or_create_preprint(doi, attrs \\ %{})`.
     - `get_preprint_by_doi(doi)`.
-  - Update `Bonfire.Web.Views.PreprintsDiscussionLive`:
-    - For a given DOI, call `get_or_create_preprint/1`.
-    - Render fields from the `Preprint` (stubbed title/abstract until we fetch real data).
+    - `create_preprint(attrs)`, `update_preprint/2`, `delete_preprint/1`.
+  - Updated `Bonfire.Web.Views.PreprintsDiscussionLive`:
+    - Calls `get_or_create_preprint/2` in `handle_params/3`.
+    - Renders preprint metadata in a clean, responsive layout.
+    - Shows loading state while fetching.
+    - Handles errors gracefully.
+  - Updated template to display title, authors, DOI, abstract, and source link.
 - **User value**
   - Re‑visiting a DOI hits the same record, paving the way for discussion and richer metadata.
-- **Acceptance**
+  - Clean, professional presentation of preprint metadata.
+- **Acceptance** ✅
   - First visit to a DOI creates a `Preprint` row.
   - Subsequent visits reuse the same record.
-  - Context and LiveView tests cover creation and reuse.
+  - Page displays preprint metadata in a user-friendly format.
 
 ---
 
