@@ -7,9 +7,11 @@ defmodule Bonfire.Preprints do
   """
 
   alias Bonfire.Preprints.Preprint
+  alias Bonfire.Preprints.BioRxivClient
   alias Bonfire.Common.Repo
   import Ecto.Query
   use Arrows
+  require Logger
 
   @doc """
   Retrieves a preprint by its DOI.
@@ -32,20 +34,28 @@ defmodule Bonfire.Preprints do
   @doc """
   Gets an existing preprint by DOI, or creates a new one if it doesn't exist.
 
+  When creating a new preprint, attempts to fetch metadata from bioRxiv API.
+  If the fetch succeeds, the metadata is merged with any provided attrs.
+  If the fetch fails, creates the preprint with just the DOI and any provided attrs.
+
   ## Parameters
 
     - `doi`: The DOI string (required)
     - `attrs`: Additional attributes to set on the preprint (optional)
+    - `opts`: Options including:
+      - `fetch_metadata`: Whether to fetch metadata from bioRxiv (default: true)
 
   ## Examples
 
       iex> get_or_create_preprint("10.1101/2025.04.03.647082")
-      {:ok, %Preprint{}}
+      {:ok, %Preprint{title: "...", abstract: "...", ...}}
 
-      iex> get_or_create_preprint("10.1101/2025.04.03.647082", %{title: "My Paper"})
-      {:ok, %Preprint{title: "My Paper"}}
+      iex> get_or_create_preprint("10.1101/2025.04.03.647082", %{}, fetch_metadata: false)
+      {:ok, %Preprint{doi: "10.1101/2025.04.03.647082"}}
   """
-  def get_or_create_preprint(doi, attrs \\ %{}) when is_binary(doi) do
+  def get_or_create_preprint(doi, attrs \\ %{}, opts \\ []) when is_binary(doi) do
+    fetch_metadata? = Keyword.get(opts, :fetch_metadata, true)
+
     case get_preprint_by_doi(doi) do
       {:ok, preprint} ->
         # Preprint already exists, optionally update it if attrs provided
@@ -56,8 +66,29 @@ defmodule Bonfire.Preprints do
         end
 
       {:error, :not_found} ->
-        # Create new preprint with the DOI and any additional attrs
-        create_preprint(Map.put(attrs, :doi, doi))
+        # Create new preprint - fetch metadata if enabled
+        attrs_with_metadata =
+          if fetch_metadata? do
+            case BioRxivClient.fetch(doi) do
+              {:ok, metadata} ->
+                Logger.info("Successfully fetched metadata for DOI: #{doi}")
+                # Merge fetched metadata with provided attrs (attrs take precedence)
+                Map.merge(metadata, attrs)
+
+              {:error, reason} ->
+                Logger.warning(
+                  "Failed to fetch metadata for DOI #{doi}: #{inspect(reason)}. Creating with minimal data."
+                )
+
+                # Just use provided attrs
+                attrs
+            end
+          else
+            attrs
+          end
+
+        # Always include the DOI
+        create_preprint(Map.put(attrs_with_metadata, :doi, doi))
     end
   end
 

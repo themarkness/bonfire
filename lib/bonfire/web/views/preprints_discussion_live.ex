@@ -1,14 +1,15 @@
 defmodule Bonfire.Web.Views.PreprintsDiscussionLive do
   @moduledoc """
-  Slice 0+2 page for preprint / article discussions.
+  Slice 0+2+3 page for preprint / article discussions.
 
   This page:
   - Accepts a `doi` in the URL (`/article/*doi`)
   - Reconstructs the DOI from path segments
   - Fetches or creates a Preprint record for the DOI
-  - Renders the preprint metadata (currently stubbed, real fetching in Slice 3)
+  - Automatically fetches metadata from bioRxiv/medRxiv on first visit
+  - Renders the preprint metadata with a clean, responsive layout
 
-  Later slices will attach real metadata fetching and discussion threads.
+  Later slices will attach discussion threads (public and group-based).
   """
 
   use Bonfire.UI.Common.Web, :surface_live_view
@@ -41,23 +42,39 @@ defmodule Bonfire.Web.Views.PreprintsDiscussionLive do
     doi = Enum.join(doi_path_segments, "/")
 
     # Get or create the preprint record for this DOI
-    # For now, we create it with just the DOI. In Slice 3, we'll fetch
-    # metadata from bioRxiv and populate title, abstract, etc.
-    case Preprints.get_or_create_preprint(doi, %{
-           title: "Loading preprint details...",
-           abstract: "Metadata will be fetched in Slice 3"
-         }) do
+    # This will automatically fetch metadata from bioRxiv on first visit
+    case Preprints.get_or_create_preprint(doi) do
       {:ok, preprint} ->
-        {:noreply,
-         socket
-         |> assign(
-           doi: doi,
-           preprint: preprint,
-           loading: false,
-           page_title: preprint.title || l("Preprint discussion")
-         )}
+        # Check if we got metadata or just a minimal record
+        metadata_fetched? = preprint.title && preprint.title != ""
 
-      {:error, changeset} ->
+        socket =
+          socket
+          |> assign(
+            doi: doi,
+            preprint: preprint,
+            loading: false,
+            metadata_fetched: metadata_fetched?,
+            page_title: preprint.title || l("Preprint discussion")
+          )
+
+        # Show a soft warning if metadata fetch failed but we still created the record
+        socket =
+          if !metadata_fetched? do
+            assign_flash(
+              socket,
+              :info,
+              l(
+                "We couldn't automatically fetch details for this preprint. The metadata may not be available in bioRxiv or medRxiv."
+              )
+            )
+          else
+            socket
+          end
+
+        {:noreply, socket}
+
+      {:error, _changeset} ->
         {:noreply,
          socket
          |> assign(
