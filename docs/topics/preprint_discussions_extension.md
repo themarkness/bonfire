@@ -24,55 +24,57 @@ The aim is to ship value early, with each slice being:
   - `Preprint` – a minimal record keyed by **DOI**, with metadata and links.
   - **Discussion posts** – re‑use Bonfire’s existing “post/activity” model, associated to a `Preprint`.
   - **Group posts** – re‑use existing group/community infrastructure, optionally tagged to a `Preprint`.
-- **Primary routes (initially)**:
-  - `/preprints` – “Welcome / enter DOI” page.
-  - `/preprints/:encoded_doi` – canonical **preprint discussion** page.
-  - `/preprints/:encoded_doi/discuss` – choice screen for **public vs private/group** discussions.
+- **Primary routes (implemented)**:
+  - `/article` – “Welcome / enter DOI” page.
+  - `/article/:encoded_doi` – canonical **preprint discussion** page.
+  - `/article/:encoded_doi/discuss` – choice screen for **public vs private/group** discussions (future slice).
 
 DOIs are passed around as a URL‑safe encoded string. Implementation detail (e.g. URL‑encoding) can be hidden behind a simple helper.
 
 ---
 
-## Slice 0 – Extension Skeleton + Bare Preprint Page
+## Slice 0 – Extension Skeleton + Bare Preprint Page ✅ COMPLETE
 
-**Goal:** Have a new extension that gives us a stable preprint page per DOI, even without metadata or discussion.
+**Goal:** Have a stable preprint page per DOI, even without metadata or discussion.
 
-- **Scope**
-  - Create a new extension under `extensions/` with a `Bonfire.Preprints` (or `Bonfire.Sciety`) namespace.
-  - Wire it into `config/deps.*` or the extension configuration so it is loaded in dev.
-  - Add a **public route**: `/preprints/:encoded_doi`.
-  - Implement a `PreprintDiscussionViewLive`:
-    - Reads the DOI from params.
+- **Scope** (implemented)
+  - Added **public route**: `/article/:encoded_doi` in `Bonfire.Web.Router.Routes`.
+  - Implemented `Bonfire.Web.Views.PreprintsDiscussionLive`:
+    - Reads `encoded_doi` from params and decodes it.
     - Renders a minimal page: “Preprint discussions coming soon” + the DOI.
+    - Sets proper navigation assigns to avoid mobile sidebar collapse.
 - **User value**
   - Sciety’s “Discuss this preprint” button can already deep‑link into Bonfire per DOI.
   - Routing and wiring are proven before we add complexity.
-- **Acceptance**
-  - Visiting `/preprints/<encoded_doi>` renders successfully and shows the DOI.
-  - LiveView test asserts route + basic render.
+- **Acceptance** ✅
+  - Visiting `/article/<encoded_doi>` renders successfully and shows the DOI.
+  - Page maintains proper desktop sidebar layout.
 
 ---
 
-## Slice 1 – DOI Entry and Validation (“Welcome to Sciety discussions”)
+## Slice 1 – DOI Entry and Validation (“Welcome to Sciety discussions”) ✅ COMPLETE
 
 **Goal:** Support the flow where the DOI cannot be passed through and must be **entered manually**, mirroring the “Welcome to Sciety discussions” screen.
 
-- **Scope**
-  - Add `/preprints` route that:
+- **Scope** (implemented)
+  - Added `/article` route that:
     - Shows a “Welcome to Sciety discussions”‑style page.
-    - Provides a single **DOI input** with a submit button (e.g. “→”).
+    - Provides a single **DOI input** with a submit button (→).
+    - Real-time validation as user types (`phx-change` with debounce).
   - On submit:
-    - Validate basic DOI shape (regex, prefix checks for bioRxiv).
-    - Redirect to `/preprints/:encoded_doi` on success.
-    - Show a user‑friendly, localized error on invalid DOI.
-  - Expand `PreprintDiscussionViewLive` to handle both:
-    - Direct DOI param access.
-    - Redirected flow from the form.
+    - Validates basic DOI shape (regex: `^10\.\d{4,9}\/\S+$` for bioRxiv and similar).
+    - Redirects to `/article/:encoded_doi` on success using `push_navigate`.
+    - Shows user‑friendly, localized error messages for invalid DOIs.
+    - Uses flash messages for error feedback.
+  - Implemented `Bonfire.Web.Views.ArticleWelcomeLive`:
+    - Handles form submission and validation.
+    - Maintains form state and error messages.
 - **User value**
   - Even without tight integration from Sciety, users can start from Bonfire and create a preprint page from any supported DOI.
-- **Acceptance**
-  - `/preprints` renders the form.
+- **Acceptance** ✅
+  - `/article` renders the form.
   - Valid DOI redirects to the DOI page; invalid DOI shows an error.
+  - Real-time validation provides immediate feedback.
 
 ---
 
@@ -92,7 +94,7 @@ DOIs are passed around as a URL‑safe encoded string. Implementation detail (e.
   - Add a context module (e.g. `Bonfire.Preprints`) with:
     - `get_or_create_preprint(doi, attrs \\ %{})`.
     - `get_preprint_by_doi(doi)`.
-  - Update `PreprintDiscussionViewLive`:
+  - Update `Bonfire.Web.Views.PreprintsDiscussionLive`:
     - For a given DOI, call `get_or_create_preprint/1`.
     - Render fields from the `Preprint` (stubbed title/abstract until we fetch real data).
 - **User value**
@@ -135,7 +137,7 @@ DOIs are passed around as a URL‑safe encoded string. Implementation detail (e.
   - Re‑use Bonfire’s existing post/activity model:
     - Add an association from posts to `Preprint` (e.g. `preprint_id` FK).
     - Expose a helper for creating a “preprint post”.
-  - Extend `PreprintDiscussionViewLive`:
+  - Extend `Bonfire.Web.Views.PreprintsDiscussionLive`:
     - Render an “Add a post” form for logged‑in users.
     - List existing posts associated with the `Preprint` (newest or oldest‑first).
     - Optionally support edit/delete for the author.
@@ -154,12 +156,12 @@ DOIs are passed around as a URL‑safe encoded string. Implementation detail (e.
 **Goal:** Introduce the **choice screen** from the slides: public discussion vs private/group discussion entry points.
 
 - **Scope**
-  - Add `/preprints/:encoded_doi/discuss`:
+  - Add `/article/:encoded_doi/discuss`:
     - Displays two options:
       - “Start a public discussion” (with explanatory copy).
       - “Discuss privately” (with explanatory copy).
   - Wire actions:
-    - Public → navigates to `/preprints/:encoded_doi` and focuses or scrolls to the discussion section.
+    - Public → navigates to `/article/:encoded_doi` and focuses or scrolls to the discussion section.
     - Private → for now routes to a “Coming soon” placeholder explaining planned private/group support.
   - Add a “Discuss this preprint” button from the preprint page linking to this screen.
 - **User value**
@@ -189,7 +191,7 @@ DOIs are passed around as a URL‑safe encoded string. Implementation detail (e.
   - Posting mechanics:
     - Re‑use the group post model.
     - Attach a reference to the `Preprint` so:
-      - The post can link back to `/preprints/:encoded_doi`.
+      - The post can link back to `/article/:encoded_doi`.
       - The preprint page can later summarise “Shared in N groups”.
 - **User value**
   - Journal‑club or lab‑group‑style conversations about preprints live in appropriate groups, while still anchoring to a canonical preprint page.
@@ -197,7 +199,7 @@ DOIs are passed around as a URL‑safe encoded string. Implementation detail (e.
   - From a preprint page, a user can:
     - Choose “Discuss privately”.
     - Select a group.
-    - Create a post that appears in that group’s feed and links back to the preprint.
+    - Create a post that appears in that group’s feed and links back to `/article/:encoded_doi`.
 
 ---
 
