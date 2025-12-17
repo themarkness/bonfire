@@ -70,14 +70,11 @@
 
         {!-- Post composer for authenticated users --}
         <div :if={@current_user} class="bg-base-200/40 rounded-box p-4">
-          <StatefulComponent
-            module={maybe_component(Bonfire.UI.Social.WritePostContentLive, @__context__)}
+          <Bonfire.UI.Common.SmartInputLive
             id="preprint-composer"
             reply_to_id={@reply_to_id}
-            thread_id={@thread_id}
+            context_id={@doi}
             showing_within={@showing_within}
-            create_object_type={:post}
-            boundary="public"
             smart_input_opts={%{
               prompt: l("Share your thoughts about this preprint..."),
               text_suggestion: l("What do you think about this research?")
@@ -105,12 +102,10 @@
 
         {!-- Thread display - shows existing discussions --}
         <div class="mt-6">
-          <StatelessComponent
-            module={maybe_component(Bonfire.UI.Social.ThreadLive, @__context__)}
+          <Bonfire.UI.Social.ThreadLive
             thread_id={@thread_id}
             thread_mode={@thread_mode}
             showing_within={@showing_within}
-            reply_to_id={@reply_to_id}
           />
         </div>
       </div>
