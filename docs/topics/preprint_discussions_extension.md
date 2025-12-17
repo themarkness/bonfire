@@ -25,11 +25,11 @@ The aim is to ship value early, with each slice being:
   - **Discussion posts** – re‑use Bonfire’s existing “post/activity” model, associated to a `Preprint`.
   - **Group posts** – re‑use existing group/community infrastructure, optionally tagged to a `Preprint`.
 - **Primary routes (implemented)**:
-  - `/article` – “Welcome / enter DOI” page.
-  - `/article/:encoded_doi` – canonical **preprint discussion** page.
-  - `/article/:encoded_doi/discuss` – choice screen for **public vs private/group** discussions (future slice).
+  - `/article` – "Welcome / enter DOI" page.
+  - `/article/*doi` – canonical **preprint discussion** page.
+  - `/article/*doi/discuss` – choice screen for **public vs private/group** discussions (future slice).
 
-DOIs are passed around as a URL‑safe encoded string. Implementation detail (e.g. URL‑encoding) can be hidden behind a simple helper.
+DOIs are passed around in the URL path directly using Phoenix's glob pattern (`*doi`) which captures path segments including slashes, allowing DOIs like `10.1101/2025.04.03.647082` to work without encoding.
 
 ---
 
@@ -38,16 +38,16 @@ DOIs are passed around as a URL‑safe encoded string. Implementation detail (e.
 **Goal:** Have a stable preprint page per DOI, even without metadata or discussion.
 
 - **Scope** (implemented)
-  - Added **public route**: `/article/:encoded_doi` in `Bonfire.Web.Router.Routes`.
+  - Added **public route**: `/article/*doi` in `Bonfire.Web.Router.Routes` using glob pattern to capture DOIs with slashes.
   - Implemented `Bonfire.Web.Views.PreprintsDiscussionLive`:
-    - Reads `encoded_doi` from params and decodes it.
-    - Renders a minimal page: “Preprint discussions coming soon” + the DOI.
+    - Reads `doi` from params and reconstructs it from path segments.
+    - Renders a minimal page: "Preprint discussions coming soon" + the DOI.
     - Sets proper navigation assigns to avoid mobile sidebar collapse.
 - **User value**
-  - Sciety’s “Discuss this preprint” button can already deep‑link into Bonfire per DOI.
+  - Sciety's "Discuss this preprint" button can already deep‑link into Bonfire per DOI.
   - Routing and wiring are proven before we add complexity.
 - **Acceptance** ✅
-  - Visiting `/article/<encoded_doi>` renders successfully and shows the DOI.
+  - Visiting `/article/<doi>` renders successfully and shows the DOI.
   - Page maintains proper desktop sidebar layout.
 
 ---
@@ -58,12 +58,12 @@ DOIs are passed around as a URL‑safe encoded string. Implementation detail (e.
 
 - **Scope** (implemented)
   - Added `/article` route that:
-    - Shows a “Welcome to Sciety discussions”‑style page.
+    - Shows a "Welcome to Sciety discussions"‑style page.
     - Provides a single **DOI input** with a submit button (→).
     - Real-time validation as user types (`phx-change` with debounce).
   - On submit:
     - Validates basic DOI shape (regex: `^10\.\d{4,9}\/\S+$` for bioRxiv and similar).
-    - Redirects to `/article/:encoded_doi` on success using `push_navigate`.
+    - Redirects to `/article/:doi` on success using `push_navigate` (no encoding needed due to glob pattern).
     - Shows user‑friendly, localized error messages for invalid DOIs.
     - Uses flash messages for error feedback.
   - Implemented `Bonfire.Web.Views.ArticleWelcomeLive`:

@@ -6,7 +6,7 @@ defmodule Bonfire.Web.Views.ArticleWelcomeLive do
   - Shows a "Welcome to Sciety discussions" style message
   - Provides a single DOI input field
   - Validates the DOI format (basic regex check)
-  - Redirects to /article/:encoded_doi on success
+  - Redirects to /article/:doi on success
   - Shows error message on invalid DOI
   """
 
@@ -33,8 +33,8 @@ defmodule Bonfire.Web.Views.ArticleWelcomeLive do
   def handle_event("submit_doi", %{"doi" => doi}, socket) do
     case validate_doi(doi) do
       :ok ->
-        encoded_doi = URI.encode(doi)
-        {:noreply, push_navigate(socket, to: "/article/#{encoded_doi}")}
+        # No encoding needed - the glob pattern in the router handles slashes
+        {:noreply, push_navigate(socket, to: "/article/#{doi}")}
 
       {:error, reason} ->
         {:noreply,

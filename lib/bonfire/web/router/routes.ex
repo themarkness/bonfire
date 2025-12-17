@@ -77,7 +77,7 @@ defmodule Bonfire.Web.Router.Routes do
         live "/article", Bonfire.Web.Views.ArticleWelcomeLive,
           as: :article_welcome,
           private: %{cache: false}
-        live "/article/:encoded_doi", Bonfire.Web.Views.PreprintsDiscussionLive,
+        live "/article/*doi", Bonfire.Web.Views.PreprintsDiscussionLive,
           as: :article_discussion,
           private: %{cache: false}
         live "/changelog", Bonfire.Web.Views.ChangelogLive, private: %{cache: true}

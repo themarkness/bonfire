@@ -4,8 +4,8 @@ defmodule Bonfire.Web.Views.PreprintsDiscussionLive do
 
   For now this simply:
 
-  - Accepts an `encoded_doi` in the URL (`/article/:encoded_doi`)
-  - Decodes it to a `doi` string
+  - Accepts a `doi` in the URL (`/article/*doi`)
+  - Reconstructs the DOI from path segments
   - Renders a placeholder page confirming which DOI is being viewed
 
   Later slices will attach real preprint metadata and discussion threads.
@@ -31,10 +31,11 @@ defmodule Bonfire.Web.Views.PreprintsDiscussionLive do
   end
 
   @impl Phoenix.LiveView
-  def handle_params(%{"encoded_doi" => encoded_doi}, _uri, socket) do
-    doi =
-      encoded_doi
-      |> URI.decode()
+  def handle_params(%{"doi" => doi_path_segments}, _uri, socket) do
+    # The glob pattern `*doi` captures path segments as a list
+    # e.g., ["10.1101", "2025.04.03.647082"]
+    # We join them back together with "/" to reconstruct the DOI
+    doi = Enum.join(doi_path_segments, "/")
 
     {:noreply,
      socket
