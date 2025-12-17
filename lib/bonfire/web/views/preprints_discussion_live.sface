@@ -1,0 +1,41 @@
+<section class="w-full mt-0 grid items-start" id="article-discussion-page">
+  <div class="flex flex-col bg-base-100 gap-4 p-4">
+    <header class="flex flex-col gap-2">
+      <h1 class="text-2xl font-bold text-base-content">
+        {l "Preprint discussion"}
+      </h1>
+      <p class="text-sm text-base-content/70">
+        {l "This is a placeholder page for discussions of a scientific article. Future versions will show article metadata and discussion threads."}
+      </p>
+    </header>
+
+    <div class="bg-base-200/60 rounded-box p-4 space-y-2">
+      <h2 class="text-sm font-semibold text-base-content/80 uppercase tracking-wide">
+        {l "DOI"}
+      </h2>
+
+      <p
+        :if={@doi}
+        class="break-all font-mono text-sm text-base-content"
+        id="article-doi"
+      >
+        {@doi}
+      </p>
+
+      <p
+        :if={!@doi}
+        class="text-sm text-base-content/60"
+      >
+        {l "No DOI was provided in the URL."}
+      </p>
+    </div>
+
+    <div class="alert alert-info mt-2" id="article-discussion-placeholder">
+      <span class="text-sm">
+        {l "Discussion features (public and group-based) will appear here in later slices of the implementation."}
+      </span>
+    </div>
+  </div>
+</section>
+
+
