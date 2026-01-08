@@ -32,8 +32,81 @@ defmodule Bonfire.Web.Views.PreprintsDiscussionLive do
        nav_items: Bonfire.Common.ExtensionModule.default_nav(),
        doi: nil,
        preprint: nil,
-       loading: true
+       loading: true,
+       posting: false
      )}
+  end
+
+  def handle_event("post_discussion", params, socket) do
+    preprint = socket.assigns.preprint
+    current_user = current_user(socket)
+
+    content =
+      params
+      |> Map.get("content", "")
+      |> String.trim()
+
+    if content == "" do
+      {:noreply, assign_flash(socket, :error, l("Post content cannot be empty"))}
+    else
+      socket = assign(socket, posting: true)
+
+      require Logger
+      Logger.info("Attempting to create discussion post for preprint: #{preprint.id}")
+      Logger.debug("Preprint struct: #{inspect(preprint)}")
+
+      # Create the post using Bonfire's Posts.publish
+      # Use reply_to (the object) not reply_to_id for proper threading
+      # Skip boundary check since preprints are always public
+      case Bonfire.Posts.publish(
+             current_user: current_user,
+             boundary: "public",
+             skip_boundary_check: true,
+             post_attrs: %{
+               post_content: %{
+                 html_body: content
+               },
+               reply_to: preprint
+             }
+           ) do
+        {:ok, post} ->
+          # Notify the thread to reload
+          send_update(Bonfire.UI.Social.ThreadLive,
+            id: "preprint-thread-#{preprint.id}",
+            new_reply: post
+          )
+
+          {:noreply,
+           socket
+           |> assign(posting: false)
+           |> assign_flash(:info, l("Your discussion has been posted!"))}
+
+        {:error, reason} ->
+          require Logger
+          Logger.error("Failed to create discussion post: #{inspect(reason)}")
+
+          # More detailed error message for debugging
+          error_msg = case reason do
+            %Ecto.Changeset{} = changeset ->
+              errors = Ecto.Changeset.traverse_errors(changeset, fn {msg, _opts} -> msg end)
+              "Validation error: #{inspect(errors)}"
+            other ->
+              "Error: #{inspect(other)}"
+          end
+
+          Logger.error("Detailed error: #{error_msg}")
+
+          {:noreply,
+           socket
+           |> assign(posting: false)
+           |> assign_flash(:error, l("Failed to post discussion: ") <> error_msg)}
+      end
+    end
+  end
+
+  # Catch-all handler to delegate to common LiveView handlers
+  def handle_event(event, params, socket) do
+    Bonfire.UI.Common.LiveHandlers.handle_event(event, params, socket, __MODULE__)
   end
 
   @impl Phoenix.LiveView
@@ -62,9 +135,9 @@ defmodule Bonfire.Web.Views.PreprintsDiscussionLive do
             thread_id: preprint.id,
             thread_mode: :nested,
             showing_within: :preprint_discussion,
-            # For the post composer - users post "about" this preprint
-            # The preprint acts as the thread parent
-            reply_to_id: preprint.id
+            # Set reply_to context so the existing composer attaches posts to this preprint
+            reply_to_id: preprint.id,
+            reply_to: preprint
           )
 
         # Show a soft warning if metadata fetch failed but we still created the record
@@ -93,6 +166,7 @@ defmodule Bonfire.Web.Views.PreprintsDiscussionLive do
          |> assign_flash(:error, l("Failed to load preprint: invalid DOI"))}
     end
   end
+
 end
 
 

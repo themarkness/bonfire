@@ -80,25 +80,47 @@
           </div>
         </div>
 
-        {!-- Thread display with built-in reply functionality --}
+        {!-- Simple composer for discussing this preprint --}
+        <div :if={@current_user} class="mt-4 card bg-base-200">
+          <div class="card-body">
+            <h3 class="card-title text-sm">{l("Discuss this preprint")}</h3>
+            <form phx-submit="post_discussion" id="article-discussion-form">
+              <div class="form-control">
+                <textarea
+                  name="content"
+                  class="textarea textarea-bordered w-full min-h-[120px]"
+                  placeholder={l("Share your thoughts about this research...")}
+                  required
+                  id="article-discussion-textarea"
+                />
+              </div>
+              <div class="card-actions justify-end mt-3">
+                <button
+                  type="submit"
+                  class="btn btn-primary"
+                  disabled={@posting}
+                  id="article-discussion-submit"
+                >
+                  {#if @posting}
+                    <span class="loading loading-spinner loading-sm" />
+                    {l("Posting...")}
+                  {#else}
+                    {l("Post Discussion")}
+                  {/if}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        {!-- Thread display showing existing discussions --}
         <div class="mt-4">
           <Bonfire.UI.Social.ThreadLive
             id={"preprint-thread-#{@thread_id}"}
             thread_id={@thread_id}
             thread_mode={@thread_mode}
             showing_within={@showing_within}
-            reply_to_id={@reply_to_id}
           />
-        </div>
-
-        {!-- Empty state message for threads with no replies --}
-        <div :if={@current_user} class="alert alert-info">
-          <div class="flex flex-col gap-1">
-            <span class="font-medium">{l "Start the discussion"}</span>
-            <span class="text-sm">
-              {l "Be the first to share your thoughts about this preprint. Use the reply button above to start a discussion."}
-            </span>
-          </div>
         </div>
       </div>
     </div>
